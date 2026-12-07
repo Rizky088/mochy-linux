@@ -520,7 +520,13 @@ impl ModuleManager {
                 .and_then(|m| m.theme.as_ref())
                 .and_then(|t| t.module_dir.clone())
                 .map(PathBuf::from)
-                .unwrap_or_else(|| self.base_dir.join(slugify(module_id)))
+                .unwrap_or_else(|| {
+                    let safe: String = module_id
+                        .chars()
+                        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+                        .collect();
+                    self.base_dir.join(safe)
+                })
         };
         if !dir.is_dir() {
             return Err(format!("Module directory not found for '{}'", module_id));
