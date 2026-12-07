@@ -52,11 +52,9 @@ jobs:
           npm install
           npm run build
 
-      - name: Check & build Rust Tauri binary (aarch64)
-        working-directory: src-tauri
+      - name: Build production Tauri v2 binary (aarch64)
         run: |
-          cargo check --release
-          cargo build --release
+          npx tauri build --no-bundle
 
       - name: Package portable Linux aarch64 tarball
         run: |
