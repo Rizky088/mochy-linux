@@ -1,0 +1,73 @@
+name: Build Linux ARM64 (aarch64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - 'CREDITS.md'
+      - 'LICENSE'
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tauri v2 Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libdbus-1-dev \
+            patchelf \
+            pkg-config
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo & Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies & build UI
+        run: |
+          npm install
+          npm run build
+
+      - name: Check & build Rust Tauri binary (aarch64)
+        working-directory: src-tauri
+        run: |
+          cargo check --release
+          cargo build --release
+
+      - name: Package portable Linux aarch64 tarball
+        run: |
+          mkdir -p dist-release/mochy-linux-aarch64
+          cp src-tauri/target/release/mochy-linux dist-release/mochy-linux-aarch64/
+          cp README.md CREDITS.md LICENSE PKGBUILD dist-release/mochy-linux-aarch64/
+          tar -C dist-release -czf dist-release/mochy-linux-aarch64.tar.gz mochy-linux-aarch64
+
+      - name: Upload Linux ARM64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mochy-linux-aarch64
+          path: dist-release/mochy-linux-aarch64.tar.gz
+          retention-days: 14

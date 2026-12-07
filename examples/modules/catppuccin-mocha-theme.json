@@ -1,0 +1,22 @@
+{
+  "id": "catppuccin-mocha-glass",
+  "name": "Catppuccin Mocha Glass",
+  "author": "Rizky088",
+  "version": "1.0.0",
+  "description": "Soft mauve translucent glass theme inspired by Mochy Ext",
+  "kind": "theme",
+  "theme": {
+    "palette": {
+      "bgPrimary": "#11111b",
+      "surface": "rgba(30, 30, 46, 0.74)",
+      "surfaceAlt": "rgba(49, 50, 68, 0.66)",
+      "accent": "#cba6f7",
+      "accentSoft": "rgba(203, 166, 247, 0.24)",
+      "border": "rgba(203, 166, 247, 0.20)",
+      "textPrimary": "#cdd6f4",
+      "textSecondary": "#a6adc8"
+    },
+    "fontFamily": "JetBrainsMono Nerd Font, Inter, system-ui, sans-serif",
+    "customCss": ".play-fab { box-shadow: 0 0 20px rgba(203, 166, 247, 0.45); }"
+  }
+}

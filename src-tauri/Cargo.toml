@@ -1,0 +1,37 @@
+# Mochy Linux — Native Linux ARM64/x86_64 Rust + Tauri v2 backend
+# Inspired by Mochy Music (https://github.com/realidkroo/mochy-music) & Mochy Ext, GPL-3.0
+
+[package]
+name = "mochy-linux"
+version = "0.1.0"
+description = "Native Linux ARM64/x86_64 music player inspired by Mochy Music Ext"
+authors = ["Rizky088"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+
+[lib]
+name = "mochy_linux_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "brotli"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+zbus = { version = "4", default-features = false, features = ["tokio"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+md5 = "0.7"
+dirs = "5"
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+urlencoding = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }

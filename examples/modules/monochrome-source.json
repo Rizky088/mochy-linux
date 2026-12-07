@@ -1,0 +1,22 @@
+{
+  "id": "custom-monochrome-mirror",
+  "name": "Monochrome Mirror",
+  "author": "Rizky088",
+  "version": "1.0.0",
+  "description": "Link-based FLAC source provider pointing to a Monochrome-compatible API",
+  "kind": "source",
+  "source": {
+    "badge": "FLAC",
+    "searchUrlTemplate": "https://api.monochrome.tf/search/?s={query}",
+    "itemsPath": "data.items",
+    "fields": {
+      "id": "id",
+      "title": "title",
+      "artist": "artist.name",
+      "album": "album.title",
+      "durationSecs": "duration"
+    },
+    "streamUrlTemplate": "https://api.monochrome.tf/track/?id={id}&quality=LOSSLESS",
+    "streamJsonPath": "OriginalTrackUrl"
+  }
+}
