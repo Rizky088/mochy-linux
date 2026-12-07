@@ -511,7 +511,17 @@ impl ModuleManager {
     }
 
     pub fn load_player_bundle(&self, module_id: &str) -> Result<ModulePlayerBundle, String> {
-        let dir = self.modules_dir.join(sanitize_id(module_id));
+        let dir = {
+            let store = self.data.lock().unwrap();
+            store
+                .modules
+                .iter()
+                .find(|m| m.id == module_id)
+                .and_then(|m| m.theme.as_ref())
+                .and_then(|t| t.module_dir.clone())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| self.base_dir.join(slugify(module_id)))
+        };
         if !dir.is_dir() {
             return Err(format!("Module directory not found for '{}'", module_id));
         }

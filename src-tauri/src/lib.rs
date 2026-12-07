@@ -2,7 +2,9 @@
 // Licensed under GPL-3.0-or-later
 
 mod db;
+mod discord;
 mod downloader;
+mod gdrive;
 mod lyrics;
 mod models;
 mod modules;
@@ -303,6 +305,54 @@ fn load_module_player_bundle(
     state.modules.load_player_bundle(&module_id)
 }
 
+#[tauri::command]
+async fn get_discord_status(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state.player.discord_status().await)
+}
+
+#[tauri::command]
+async fn sync_discord_presence(state: State<'_, AppState>) -> Result<(), String> {
+    state.player.sync_discord_now().await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn sign_in_gdrive(state: State<'_, AppState>) -> Result<AppSettings, String> {
+    gdrive::sign_in_gdrive(&state.db).await
+}
+
+#[tauri::command]
+async fn backup_to_gdrive(state: State<'_, AppState>) -> Result<gdrive::DriveBackupItem, String> {
+    gdrive::backup_to_gdrive(&state.db).await
+}
+
+#[tauri::command]
+async fn list_gdrive_backups(
+    state: State<'_, AppState>,
+) -> Result<Vec<gdrive::DriveBackupItem>, String> {
+    gdrive::list_gdrive_backups(&state.db).await
+}
+
+#[tauri::command]
+async fn restore_from_gdrive(
+    state: State<'_, AppState>,
+    file_id: String,
+) -> Result<String, String> {
+    gdrive::restore_from_gdrive(&state.db, &file_id).await
+}
+
+#[tauri::command]
+fn export_local_backup(target_path: String) -> Result<String, String> {
+    let (path, _) = gdrive::create_local_backup_zip(Some(&target_path))?;
+    Ok(format!("Exported backup to {path}"))
+}
+
+#[tauri::command]
+fn restore_local_backup(source_path: String) -> Result<String, String> {
+    let bytes = std::fs::read(&source_path).map_err(|e| format!("Failed to read backup: {e}"))?;
+    gdrive::restore_backup_zip_bytes(&bytes)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tracing_subscriber::fmt()
@@ -373,6 +423,14 @@ pub fn run() {
             fetch_store_catalog,
             install_store_module,
             load_module_player_bundle,
+            get_discord_status,
+            sync_discord_presence,
+            sign_in_gdrive,
+            backup_to_gdrive,
+            list_gdrive_backups,
+            restore_from_gdrive,
+            export_local_backup,
+            restore_local_backup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mochy Linux");

@@ -160,7 +160,7 @@ impl Default for ThemePalette {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
     pub wallpaper_path: Option<String>,
     pub wallpaper_is_video: bool,
@@ -175,6 +175,14 @@ pub struct AppSettings {
     pub lastfm_session_key: String,
     pub listenbrainz_token: String,
     pub scrobble_enabled: bool,
+    pub discord_rpc_enabled: bool,
+    pub discord_app_id: String,
+    pub gdrive_client_id: String,
+    pub gdrive_client_secret: String,
+    pub gdrive_access_token: String,
+    pub gdrive_refresh_token: String,
+    pub gdrive_expires_at: i64,
+    pub gdrive_email: String,
 }
 
 impl Default for AppSettings {
@@ -193,6 +201,14 @@ impl Default for AppSettings {
             lastfm_session_key: String::new(),
             listenbrainz_token: String::new(),
             scrobble_enabled: false,
+            discord_rpc_enabled: true,
+            discord_app_id: "1366742856171851836".into(),
+            gdrive_client_id: String::new(),
+            gdrive_client_secret: String::new(),
+            gdrive_access_token: String::new(),
+            gdrive_refresh_token: String::new(),
+            gdrive_expires_at: 0,
+            gdrive_email: String::new(),
         }
     }
 }

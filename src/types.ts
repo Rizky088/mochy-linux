@@ -167,6 +167,21 @@ export interface AppSettings {
   lastfmSessionKey: string;
   listenbrainzToken: string;
   scrobbleEnabled: boolean;
+  discordRpcEnabled: boolean;
+  discordAppId: string;
+  gdriveClientId: string;
+  gdriveClientSecret: string;
+  gdriveAccessToken: string;
+  gdriveRefreshToken: string;
+  gdriveExpiresAt: number;
+  gdriveEmail: string;
+}
+
+export interface DriveBackupItem {
+  id: string;
+  name: string;
+  modifiedTime: string;
+  size: number;
 }
 
 export interface DownloadItem {

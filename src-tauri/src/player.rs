@@ -1,4 +1,5 @@
 use crate::db::Database;
+use crate::discord::DiscordRpc;
 use crate::models::{PlayerState, RepeatMode, Track};
 use crate::modules::ModuleManager;
 use crate::providers;
@@ -19,8 +20,10 @@ pub struct PlayerEngine {
     mpv_child: Mutex<Option<Child>>,
     db: Arc<Database>,
     modules: Arc<ModuleManager>,
+    discord: Arc<DiscordRpc>,
     app: AppHandle,
     scrobbled_track_id: Mutex<Option<String>>,
+    last_discord_key: Mutex<String>,
 }
 
 impl PlayerEngine {
@@ -36,8 +39,10 @@ impl PlayerEngine {
             mpv_child: Mutex::new(None),
             db,
             modules,
+            discord: Arc::new(DiscordRpc::new()),
             app,
             scrobbled_track_id: Mutex::new(None),
+            last_discord_key: Mutex::new(String::new()),
         });
 
         let poller = Arc::clone(&engine);
@@ -46,6 +51,28 @@ impl PlayerEngine {
         });
 
         engine
+    }
+
+    pub async fn discord_status(&self) -> String {
+        let settings = self.db.load_settings();
+        self.discord
+            .status(settings.discord_rpc_enabled, &settings.discord_app_id)
+            .await
+    }
+
+    pub async fn sync_discord_now(&self) {
+        let settings = self.db.load_settings();
+        let st = self.state.lock().await.clone();
+        self.discord
+            .update_presence(
+                settings.discord_rpc_enabled,
+                &settings.discord_app_id,
+                st.current_track.as_ref(),
+                st.is_playing,
+                st.position_secs,
+                st.duration_secs,
+            )
+            .await;
     }
 
     pub async fn get_state(&self) -> PlayerState {
@@ -380,6 +407,20 @@ impl PlayerEngine {
                 let _ = self.next_track().await;
             } else if changed {
                 self.emit_state().await;
+                let discord_key = {
+                    let st = self.state.lock().await;
+                    format!(
+                        "{}:{}",
+                        st.current_track.as_ref().map(|t| t.id.as_str()).unwrap_or(""),
+                        st.is_playing
+                    )
+                };
+                let mut last_key = self.last_discord_key.lock().await;
+                if *last_key != discord_key {
+                    *last_key = discord_key;
+                    drop(last_key);
+                    self.sync_discord_now().await;
+                }
             }
         }
     }

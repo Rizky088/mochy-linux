@@ -76,6 +76,14 @@ const DEFAULT_SETTINGS: AppSettings = {
   lastfmSessionKey: "",
   listenbrainzToken: "",
   scrobbleEnabled: false,
+  discordRpcEnabled: true,
+  discordAppId: "1366742856171851836",
+  gdriveClientId: "",
+  gdriveClientSecret: "",
+  gdriveAccessToken: "",
+  gdriveRefreshToken: "",
+  gdriveExpiresAt: 0,
+  gdriveEmail: "",
 };
 
 function applyPalette(p: ThemePalette) {
@@ -187,6 +195,10 @@ export default function App() {
   const [installingStoreId, setInstallingStoreId] = useState<string | null>(null);
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [discordStatus, setDiscordStatus] = useState<string>("");
+  const [driveBackups, setDriveBackups] = useState<import("./types").DriveBackupItem[]>([]);
+  const [driveStatus, setDriveStatus] = useState<string | null>(null);
+  const [driveBusy, setDriveBusy] = useState(false);
 
   const likedIds = useMemo(() => new Set(likedTracks.map((t) => t.id)), [likedTracks]);
   const enabledSourceModules = useMemo(
@@ -1301,6 +1313,219 @@ export default function App() {
                   onChange={(e) => handleUpdateSettings({ listenbrainzToken: e.target.value })}
                 />
               </div>
+            </div>
+
+            <div className="card">
+              <h3>Discord Rich Presence (Native Linux IPC)</h3>
+              <div className="setting-row">
+                <div>
+                  <strong>Enable Discord Rich Presence</strong>
+                  <div className="track-sub">
+                    Works automatically with Discord, Vesktop, ArmCord, or Equibop on Linux.
+                    {discordStatus ? ` Status: ${discordStatus}` : ""}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.discordRpcEnabled}
+                  onChange={async (e) => {
+                    await handleUpdateSettings({ discordRpcEnabled: e.target.checked });
+                    api.syncDiscordPresence().catch(() => {});
+                    api.getDiscordStatus().then(setDiscordStatus).catch(() => {});
+                  }}
+                />
+              </div>
+              <div className="setting-row">
+                <span>Discord Application ID</span>
+                <input
+                  className="input"
+                  style={{ maxWidth: 320 }}
+                  value={settings.discordAppId}
+                  onChange={(e) => handleUpdateSettings({ discordAppId: e.target.value })}
+                />
+              </div>
+              <div className="setting-row">
+                <span>Test / Refresh IPC Connection</span>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await api.syncDiscordPresence().catch(() => {});
+                    const st = await api.getDiscordStatus().catch((e) => String(e));
+                    setDiscordStatus(st);
+                  }}
+                >
+                  Check Status
+                </button>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3>Google Drive &amp; Local Backup</h3>
+              <div className="setting-row">
+                <div>
+                  <strong>Google Account</strong>
+                  <div className="track-sub">
+                    {settings.gdriveEmail
+                      ? `Connected as ${settings.gdriveEmail}`
+                      : "Enter a Google Cloud OAuth Desktop Client ID below, then sign in."}
+                  </div>
+                </div>
+                <div className="controls-row">
+                  <button
+                    className="btn primary"
+                    disabled={driveBusy}
+                    onClick={async () => {
+                      setDriveBusy(true);
+                      setDriveStatus("Opening browser for Google sign-in...");
+                      try {
+                        const updated = await api.signInGdrive();
+                        setSettings(updated);
+                        setDriveStatus(`Signed in as ${updated.gdriveEmail || "Google user"}`);
+                      } catch (err) {
+                        setDriveStatus(`Error: ${String(err)}`);
+                      } finally {
+                        setDriveBusy(false);
+                      }
+                    }}
+                  >
+                    {settings.gdriveEmail ? "Reconnect Google" : "Sign in with Google"}
+                  </button>
+                  {settings.gdriveEmail && (
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        handleUpdateSettings({
+                          gdriveAccessToken: "",
+                          gdriveRefreshToken: "",
+                          gdriveExpiresAt: 0,
+                          gdriveEmail: "",
+                        })
+                      }
+                    >
+                      Sign out
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <span>Google OAuth Desktop Client ID</span>
+                <input
+                  className="input"
+                  style={{ maxWidth: 320 }}
+                  placeholder="xxxx.apps.googleusercontent.com"
+                  value={settings.gdriveClientId}
+                  onChange={(e) => handleUpdateSettings({ gdriveClientId: e.target.value })}
+                />
+              </div>
+              <div className="setting-row">
+                <span>Google OAuth Client Secret (optional)</span>
+                <input
+                  className="input"
+                  type="password"
+                  style={{ maxWidth: 320 }}
+                  value={settings.gdriveClientSecret}
+                  onChange={(e) => handleUpdateSettings({ gdriveClientSecret: e.target.value })}
+                />
+              </div>
+
+              <div className="setting-row">
+                <span>Cloud Backup Actions</span>
+                <div className="controls-row">
+                  <button
+                    className="btn primary"
+                    disabled={driveBusy || !settings.gdriveEmail}
+                    onClick={async () => {
+                      setDriveBusy(true);
+                      setDriveStatus("Uploading backup to Google Drive...");
+                      try {
+                        const item = await api.backupToGdrive();
+                        setDriveStatus(`Uploaded ${item.name}`);
+                        const list = await api.listGdriveBackups();
+                        setDriveBackups(list);
+                      } catch (err) {
+                        setDriveStatus(`Error: ${String(err)}`);
+                      } finally {
+                        setDriveBusy(false);
+                      }
+                    }}
+                  >
+                    Backup Now
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={driveBusy || !settings.gdriveEmail}
+                    onClick={async () => {
+                      setDriveBusy(true);
+                      try {
+                        const list = await api.listGdriveBackups();
+                        setDriveBackups(list);
+                        setDriveStatus(`Found ${list.length} backup(s) in Google Drive`);
+                      } catch (err) {
+                        setDriveStatus(`Error: ${String(err)}`);
+                      } finally {
+                        setDriveBusy(false);
+                      }
+                    }}
+                  >
+                    List Backups
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={async () => {
+                      const path = await api.pickMediaFile("Restore Local Backup ZIP", ["zip"]);
+                      if (!path) return;
+                      try {
+                        const msg = await api.restoreLocalBackup(path);
+                        setDriveStatus(msg);
+                      } catch (err) {
+                        setDriveStatus(`Error: ${String(err)}`);
+                      }
+                    }}
+                  >
+                    Restore Local ZIP
+                  </button>
+                </div>
+              </div>
+
+              {driveStatus && (
+                <div className="track-sub" style={{ color: "var(--accent)", marginTop: 8 }}>
+                  {driveStatus}
+                </div>
+              )}
+
+              {driveBackups.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  {driveBackups.map((b) => (
+                    <div key={b.id} className="setting-row">
+                      <div>
+                        <strong>{b.name}</strong>
+                        <div className="track-sub">
+                          {b.modifiedTime} · {(b.size / 1024).toFixed(1)} KB
+                        </div>
+                      </div>
+                      <button
+                        className="btn"
+                        disabled={driveBusy}
+                        onClick={async () => {
+                          setDriveBusy(true);
+                          setDriveStatus(`Restoring ${b.name}...`);
+                          try {
+                            const msg = await api.restoreFromGdrive(b.id);
+                            setDriveStatus(msg);
+                          } catch (err) {
+                            setDriveStatus(`Error: ${String(err)}`);
+                          } finally {
+                            setDriveBusy(false);
+                          }
+                        }}
+                      >
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="card">

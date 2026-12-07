@@ -78,6 +78,18 @@ export const api = {
   loadModulePlayerBundle: (moduleId: string) =>
     invoke<import("./types").ModulePlayerBundle>("load_module_player_bundle", { moduleId }),
 
+  getDiscordStatus: () => invoke<string>("get_discord_status"),
+  syncDiscordPresence: () => invoke<void>("sync_discord_presence"),
+
+  signInGdrive: () => invoke<AppSettings>("sign_in_gdrive"),
+  backupToGdrive: () => invoke<import("./types").DriveBackupItem>("backup_to_gdrive"),
+  listGdriveBackups: () => invoke<import("./types").DriveBackupItem[]>("list_gdrive_backups"),
+  restoreFromGdrive: (fileId: string) => invoke<string>("restore_from_gdrive", { fileId }),
+  exportLocalBackup: (targetPath: string) =>
+    invoke<string>("export_local_backup", { targetPath }),
+  restoreLocalBackup: (sourcePath: string) =>
+    invoke<string>("restore_local_backup", { sourcePath }),
+
   pickMediaFile: async (title: string, extensions: string[]): Promise<string | null> => {
     const selected = await open({
       title,
