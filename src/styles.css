@@ -605,6 +605,19 @@ input[type="range"] {
   border-top: 1px solid var(--border);
 }
 
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orbit-spin {
+  animation: orbitSpin 24s linear infinite;
+}
+
 @media (max-width: 860px) {
   .app-shell {
     grid-template-columns: 76px 1fr;

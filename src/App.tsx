@@ -30,11 +30,13 @@ import {
   X,
 } from "lucide-react";
 import { api, formatTime, isVideoPath } from "./api";
+import { ModulePlayerView } from "./ModulePlayerView";
 import type {
   AppSettings,
   DownloadItem,
   LyricsData,
   MochyModule,
+  ModulePlayerBundle,
   PlayerState,
   Playlist,
   SourceProvider,
@@ -159,9 +161,21 @@ export default function App() {
 
   const [modules, setModules] = useState<MochyModule[]>([]);
   const [activeThemeMod, setActiveThemeMod] = useState<MochyModule | null>(null);
+  const [playerBundle, setPlayerBundle] = useState<ModulePlayerBundle | null>(null);
   const [moduleUrlInput, setModuleUrlInput] = useState("");
   const [moduleStatus, setModuleStatus] = useState<string | null>(null);
   const [installingModule, setInstallingModule] = useState(false);
+
+  useEffect(() => {
+    if (activeThemeMod?.theme?.hasPlayer) {
+      api
+        .loadModulePlayerBundle(activeThemeMod.id)
+        .then(setPlayerBundle)
+        .catch(() => setPlayerBundle(null));
+    } else {
+      setPlayerBundle(null);
+    }
+  }, [activeThemeMod?.id, activeThemeMod?.theme?.hasPlayer]);
 
   const [modulesSubTab, setModulesSubTab] = useState<ModulesSubTab>("store");
   const [storeCatalog, setStoreCatalog] = useState<StoreCatalog | null>(null);
@@ -1379,7 +1393,25 @@ export default function App() {
         </div>
       </footer>
 
-      {expanded && player.currentTrack && (
+      {expanded && player.currentTrack && playerBundle && (
+        <ModulePlayerView
+          bundle={playerBundle}
+          player={player}
+          lyrics={lyrics}
+          activeLyricIndex={activeLyricIndex}
+          liked={likedIds.has(player.currentTrack.id)}
+          onClose={() => setExpanded(false)}
+          onTogglePlayPause={() => api.togglePlayPause().then(setPlayer)}
+          onNext={() => api.nextTrack().then(setPlayer)}
+          onPrev={() => api.prevTrack().then(setPlayer)}
+          onSeek={(s) => api.seekTo(s).then(setPlayer)}
+          onToggleLike={() => handleToggleLike(player.currentTrack!)}
+          onToggleShuffle={() => api.toggleShuffle().then(setPlayer)}
+          onCycleRepeat={cycleRepeat}
+        />
+      )}
+
+      {expanded && player.currentTrack && !playerBundle && (
         <div className="expanded-overlay">
           <div>
             <div className={settings.animatedCover3x4 ? "cover-frame-3x4" : "cover-frame-1x1"}>

@@ -61,6 +61,18 @@ pub struct ThemeModuleSpec {
     pub wallpaper_file: Option<String>,
     pub corner_radius_px: Option<f32>,
     pub blur_strength_px: Option<f32>,
+    #[serde(default)]
+    pub has_player: bool,
+    pub module_dir: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModulePlayerBundle {
+    pub module_dir: String,
+    pub player: Value,
+    pub settings: Value,
+    pub shaders: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -498,6 +510,41 @@ impl ModuleManager {
         self.save_module(module)
     }
 
+    pub fn load_player_bundle(&self, module_id: &str) -> Result<ModulePlayerBundle, String> {
+        let dir = self.modules_dir.join(sanitize_id(module_id));
+        if !dir.is_dir() {
+            return Err(format!("Module directory not found for '{}'", module_id));
+        }
+
+        // Locate manifest.json (either at root or one level deep)
+        let manifest_path = find_manifest_json(&dir)
+            .ok_or_else(|| format!("manifest.json not found in module '{}'", module_id))?;
+        let base_dir = manifest_path.parent().unwrap_or(&dir).to_path_buf();
+        let raw = std::fs::read_to_string(&manifest_path)
+            .map_err(|e| format!("Failed to read manifest.json: {e}"))?;
+        let manifest: Value = serde_json::from_str(&raw)
+            .map_err(|e| format!("Invalid manifest.json: {e}"))?;
+
+        let player = manifest
+            .get("player")
+            .cloned()
+            .ok_or_else(|| "This module does not define a custom player layout".to_string())?;
+        let settings = manifest
+            .get("settings")
+            .cloned()
+            .unwrap_or(Value::Array(vec![]));
+
+        let mut shaders = HashMap::new();
+        collect_agsl_shaders(&base_dir, &base_dir, &mut shaders);
+
+        Ok(ModulePlayerBundle {
+            module_dir: base_dir.to_string_lossy().to_string(),
+            player,
+            settings,
+            shaders,
+        })
+    }
+
     fn install_zip_bytes(
         &self,
         bytes: &[u8],
@@ -814,7 +861,9 @@ fn parse_mochy_manifest(
     }
 
     // Scan extracted zip directory for bundled font (.ttf/.otf) and background image/video
+    theme_spec.has_player = v.get("player").is_some();
     if let Some(dir) = extracted_dir {
+        theme_spec.module_dir = Some(dir.to_string_lossy().to_string());
         if let Some(font_path) = find_first_asset(dir, &["ttf", "otf", "woff2"]) {
             theme_spec.font_file = Some(font_path.to_string_lossy().to_string());
         }
@@ -888,6 +937,49 @@ fn parse_hex_rgb(raw: &str) -> Option<(u8, u8, u8)> {
 fn is_video_ext(path: &str) -> bool {
     let lower = path.to_lowercase();
     lower.ends_with(".mp4") || lower.ends_with(".webm") || lower.ends_with(".mov")
+}
+
+fn find_manifest_json(dir: &Path) -> Option<PathBuf> {
+    let direct = dir.join("manifest.json");
+    if direct.is_file() {
+        return Some(direct);
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                let nested = p.join("manifest.json");
+                if nested.is_file() {
+                    return Some(nested);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn collect_agsl_shaders(base: &Path, current: &Path, out: &mut HashMap<String, String>) {
+    let Ok(entries) = std::fs::read_dir(current) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir() {
+            collect_agsl_shaders(base, &p, out);
+        } else if p.is_file() {
+            let ext = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_lowercase();
+            if ext == "agsl" || ext == "glsl" || ext == "frag" {
+                if let (Ok(rel), Ok(src)) = (p.strip_prefix(base), std::fs::read_to_string(&p)) {
+                    let key = rel.to_string_lossy().replace('\\', "/");
+                    out.insert(key, src);
+                }
+            }
+        }
+    }
 }
 
 fn find_first_asset(dir: &Path, exts: &[&str]) -> Option<PathBuf> {

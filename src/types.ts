@@ -39,6 +39,15 @@ export interface ThemeModuleSpec {
   wallpaperFile?: string | null;
   cornerRadiusPx?: number | null;
   blurStrengthPx?: number | null;
+  hasPlayer?: boolean;
+  moduleDir?: string | null;
+}
+
+export interface ModulePlayerBundle {
+  moduleDir: string;
+  player: Record<string, unknown>;
+  settings: unknown[];
+  shaders: Record<string, string>;
 }
 
 export interface SourceFieldMap {

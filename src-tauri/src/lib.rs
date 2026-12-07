@@ -295,6 +295,14 @@ async fn install_store_module(
         .await
 }
 
+#[tauri::command]
+fn load_module_player_bundle(
+    state: State<'_, AppState>,
+    module_id: String,
+) -> Result<modules::ModulePlayerBundle, String> {
+    state.modules.load_player_bundle(&module_id)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tracing_subscriber::fmt()
@@ -364,6 +372,7 @@ pub fn run() {
             get_active_theme_module,
             fetch_store_catalog,
             install_store_module,
+            load_module_player_bundle,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mochy Linux");

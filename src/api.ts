@@ -75,6 +75,8 @@ export const api = {
     invoke<StoreCatalog>("fetch_store_catalog", { storeUrl: storeUrl ?? null }),
   installStoreModule: (item: StoreFeedModule, storeUrl?: string) =>
     invoke<MochyModule>("install_store_module", { item, storeUrl: storeUrl ?? null }),
+  loadModulePlayerBundle: (moduleId: string) =>
+    invoke<import("./types").ModulePlayerBundle>("load_module_player_bundle", { moduleId }),
 
   pickMediaFile: async (title: string, extensions: string[]): Promise<string | null> => {
     const selected = await open({
